@@ -181,4 +181,12 @@ Data on the VPS is in `/var/lib/sitewatch`:
 
 ## Cost
 
-Claude runs only on new incidents and once a day, on `claude-opus-5-5` at low effort. Expect a few cents per digest and per incident, roughly $1–3 a month in total. Set `NIGHTWATCH_MODEL` to use a different model.
+Claude runs only on new incidents and once a day, on `claude-opus-5-5` at low effort. Expect under $1 a month:
+
+| Part | Cost |
+|---|---|
+| Daily digest | About 2 cents (≈2,000 tokens in, 700 out), so about $0.65 a month |
+| Incident note | About 2 cents, only when a site goes down |
+| ntfy.sh, healthchecks.io free plan, the server | Nothing extra |
+
+A bad month with many outages might reach $1–1.50. At most 3 notes are written per run, a site that stays down gets one, and each reply is capped at 16,000 tokens. If the API key runs out of credit, alerts still arrive and the digest falls back to the plain template. Set `NIGHTWATCH_MODEL` to use a different model.

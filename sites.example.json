@@ -1,0 +1,34 @@
+{
+  "defaults": {
+    "timeoutMs": 10000,
+    "failThreshold": 2,
+    "slowMs": 3000,
+    "certWarnDays": 14,
+    "certDigestDays": 30,
+    "domainWarnDays": 30
+  },
+  "clients": [
+    {
+      "name": "Example Client",
+      "sites": [
+        {
+          "id": "example-client-site",
+          "name": "example.com",
+          "domain": "example.com",
+          "wordpress": true,
+          "pages": [
+            { "url": "https://example.com/", "expect": "Example Domain" },
+            { "url": "https://example.com/contact/", "expect": "Contact" }
+          ]
+        },
+        {
+          "id": "example-client-shop",
+          "name": "shop.example.com",
+          "domain": "example.com",
+          "paused": true,
+          "pages": ["https://shop.example.com/"]
+        }
+      ]
+    }
+  ]
+}

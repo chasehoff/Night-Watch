@@ -1,0 +1,9 @@
+[Unit]
+Description=Night Watch: daily digest
+
+[Timer]
+OnCalendar=*-*-* 07:30:00 @TZ@
+Persistent=true
+
+[Install]
+WantedBy=timers.target

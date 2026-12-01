@@ -1,0 +1,93 @@
+{
+  "defaults": {
+    "timeoutMs": 10000,
+    "failThreshold": 2,
+    "slowMs": 3000,
+    "certWarnDays": 14,
+    "certDigestDays": 30,
+    "domainWarnDays": 30
+  },
+  "clients": [
+    {
+      "name": "Glabbio",
+      "sites": [
+        {
+          "id": "glabbio",
+          "name": "glabbio.com",
+          "domain": "glabbio.com",
+          "pages": [
+            { "url": "https://glabbio.com/", "expect": "Glabbio LLC" },
+            { "url": "https://glabbio.com/contact", "expect": "Glabbio" }
+          ]
+        },
+        {
+          "id": "helix-site",
+          "name": "helixparty.com",
+          "domain": "helixparty.com",
+          "pages": [{ "url": "https://helixparty.com/", "expect": "Helix" }]
+        },
+        {
+          "id": "helix-app",
+          "name": "app.helixparty.com",
+          "domain": "helixparty.com",
+          "pages": [{ "url": "https://app.helixparty.com/", "expect": "Helix" }],
+          "websocket": {
+            "url": "wss://app.helixparty.com/account/notifications/events",
+            "okStatus": [101, 403],
+            "note": "Without a session the app answers 403 Rejected; a 5xx or timeout means the backend is down."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Allfavor Technology",
+      "sites": [
+        {
+          "id": "allfavor",
+          "name": "allfavorpcb-usa.com",
+          "domain": "allfavorpcb-usa.com",
+          "pages": [
+            { "url": "https://allfavorpcb-usa.com/", "expect": "Allfavor Technology" },
+            { "url": "https://allfavorpcb-usa.com/contact", "expect": "Contact Our Team" }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Foam Solutions",
+      "sites": [
+        {
+          "id": "foam-solutions",
+          "name": "foamsolutionllc.com",
+          "domain": "foamsolutionllc.com",
+          "pages": [{ "url": "https://foamsolutionllc.com/", "expect": "Foam Solutions LLC" }]
+        }
+      ]
+    },
+    {
+      "name": "DK Landscape Management",
+      "sites": [
+        {
+          "id": "dk-landscape",
+          "name": "dklandscapemgt.com",
+          "domain": "dklandscapemgt.com",
+          "pages": [{ "url": "https://dklandscapemgt.com/", "expect": "DK Landscape Management" }]
+        }
+      ]
+    },
+    {
+      "name": "StarLedger",
+      "sites": [
+        {
+          "id": "starledger",
+          "name": "starledger.co",
+          "domain": "starledger.co",
+          "pages": [
+            { "url": "https://starledger.co/", "expect": "StarLedger" },
+            { "url": "https://starledger.co/api/health", "expect": "\"status\":\"ok\"" }
+          ]
+        }
+      ]
+    }
+  ]
+}

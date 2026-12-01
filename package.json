@@ -1,0 +1,18 @@
+{
+  "name": "night-watch",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Site-watch agent for Glabbio: uptime, TLS, domain and header checks with ntfy alerts, plus Claude-written incident triage and a daily digest.",
+  "type": "module",
+  "engines": {
+    "node": ">=20.12"
+  },
+  "scripts": {
+    "check": "node src/run-checks.mjs",
+    "daily": "node src/run-daily.mjs",
+    "test": "node --test"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.15.0"
+  }
+}

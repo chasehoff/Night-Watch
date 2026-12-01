@@ -1,0 +1,14 @@
+{
+  "defaults": { "timeoutMs": 5000, "failThreshold": 2 },
+  "clients": [
+    {
+      "name": "Fixtures",
+      "sites": [
+        { "id": "expired-cert", "name": "expired.badssl.com", "pages": ["https://expired.badssl.com/"] },
+        { "id": "black-hole", "name": "example.com:81", "domain": false, "pages": ["https://example.com:81/"] },
+        { "id": "wrong-text", "name": "glabbio.com (wrong expect)", "domain": false, "pages": [{ "url": "https://glabbio.com/", "expect": "This text is not on the page" }] },
+        { "id": "healthy", "name": "glabbio.com", "pages": [{ "url": "https://glabbio.com/", "expect": "Glabbio LLC" }] }
+      ]
+    }
+  ]
+}

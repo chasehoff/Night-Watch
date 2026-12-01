@@ -1,0 +1,184 @@
+# Night Watch
+
+Website monitor for Glabbio and its clients. Plain code checks every site every 5 minutes and pushes an alert to your phone through [ntfy](https://ntfy.sh) when something breaks or recovers. Claude only writes text: a short triage note after each new incident, and a daily digest. It has no tools and cannot change anything.
+
+## What it watches
+
+| Every 5 minutes | Once a day (07:30) |
+|---|---|
+| Each page answers with a non-error status and contains its `expect` text | Certificate expiry for every host |
+| WebSocket endpoints accept the upgrade | Domain expiry (public RDAP; WHOIS for registries without it, such as .co) |
+| Response time | Security headers (HSTS, CSP, nosniff, HTTP→HTTPS redirect) |
+| Certificate days left, from the live connection | WordPress core version, for sites marked `wordpress` |
+
+## Alerts
+
+| Event | When | Push |
+|---|---|---|
+| Site down | 2 failed runs in a row (5–10 min) | High priority, then a Claude triage note |
+| Server down | 2+ sites on the same IP go down together | One grouped push instead of one per site |
+| Back up | First success after an incident | Normal priority, with the downtime |
+| Certificate expiring | 14 days or fewer | Once a day per host |
+| Domain expiring | 30 days or fewer | Once a day per domain |
+| Everything else (slow, headers, WordPress, cert ≤ 30 days) | | In the daily digest |
+
+A site that stays down sends one push, not one every 5 minutes. If every site fails and the VPS can't reach 1.1.1.1 or 8.8.8.8 either, the run treats it as the VPS's own network and stays quiet. The healthchecks.io heartbeat covers that case and the case where the VPS stops running.
+
+## Sites
+
+Sites live in `sites.json`, grouped by client. `sites.example.json` shows every option.
+
+```json
+{
+  "clients": [
+    {
+      "name": "Client name",
+      "sites": [
+        {
+          "id": "client-site",
+          "name": "client.com",
+          "wordpress": true,
+          "pages": [
+            { "url": "https://client.com/", "expect": "Some text only the real page has" },
+            "https://client.com/contact/"
+          ]
+        }
+      ]
+    }
+  ]
+}
+```
+
+| Field | Meaning |
+|---|---|
+| `id` | Unique, never changes. History and incident state are keyed on it. |
+| `name` | What the pushes call the site. Defaults to the first page's host. |
+| `pages` | URLs to fetch. Add `expect` to catch "200 OK but broken" pages; pick text from the page body, not the menu. |
+| `websocket` | `{ "url": "wss://...", "okStatus": [101] }`. `okStatus` lists the handshake answers that count as up. `note` is passed to Claude. |
+| `wordpress` | Check the core version against wordpress.org in the digest. |
+| `domain` | Domain for the expiry check. Guessed from the first page; set `false` to skip it. |
+| `paused` | `true` stops checks and alerts for planned maintenance. Works on a whole client too. |
+
+`defaults` at the top of the file sets timeouts and thresholds: `timeoutMs` 10000, `failThreshold` 2, `slowMs` 3000, `certWarnDays` 14, `certDigestDays` 30, `domainWarnDays` 30.
+
+After editing, test it locally, then redeploy:
+
+```powershell
+node src/run-checks.mjs --dry-run
+```
+
+```powershell
+.\deploy\deploy.ps1 -SshHost myvps
+```
+
+## Running it locally
+
+Needs Node 20.12 or newer.
+
+```powershell
+npm install
+```
+
+```powershell
+node src/run-checks.mjs --dry-run
+```
+
+```powershell
+node src/run-daily.mjs --dry-run
+```
+
+`--dry-run` prints pushes instead of sending them and skips heartbeat pings. It still writes state and history to `data/`. Other flags:
+
+| Flag | Effect |
+|---|---|
+| `--config <file>` | Use another sites file |
+| `--data <dir>` | Keep state and history somewhere else |
+| `--env-file <file>` | Load settings from this file (default `.env` in the project) |
+| `--no-ai` | Skip Claude; the digest uses a plain template |
+| `--print-summary` | Daily run: print the JSON Claude would get |
+
+To send real pushes or try Claude from your PC, copy `deploy/env.example` to `.env` and fill it in. `.env` is in `.gitignore`.
+
+### Tests
+
+```powershell
+npm test
+```
+
+To see the alert path end to end, run the broken fixture three times with a throwaway data folder. The first run is silent, the second raises the incidents, the third stays quiet:
+
+```powershell
+node src/run-checks.mjs --config test/fixtures/failing-sites.json --data data/fixture --dry-run
+```
+
+`expired.badssl.com` is flaky on its own end. Sometimes it times out or resets instead of showing the expired certificate.
+
+## Setting up the VPS
+
+Assumes Debian or Ubuntu with systemd and a user with sudo.
+
+1. **ntfy.** Install the ntfy app on your phone and subscribe to a long random topic name. Anyone who knows the name can read the pushes, so treat it like a password. One way to make one:
+
+   ```powershell
+   "glabbio-" + -join ((48..57) + (97..122) | Get-Random -Count 24 | ForEach-Object { [char]$_ })
+   ```
+
+2. **healthchecks.io.** Create a free account and a check with a 5-minute period and 10-minute grace. Add ntfy as its notification channel, using the same topic. Optionally create a second check (1-day period, 2-hour grace) for the daily digest.
+
+3. **Anthropic API key.** Create one at console.anthropic.com. Optional: without it, alerts still work and the digest uses a plain template.
+
+4. **Install.** From this folder on your PC (`myvps` is a host from `~/.ssh/config`, or `user@host`):
+
+   ```powershell
+   .\deploy\deploy.ps1 -SshHost myvps -DigestTimezone America/Chicago
+   ```
+
+   Or copy the folder to the server and run `sudo bash deploy/install.sh . America/Chicago` there. The installer:
+   - creates a `sitewatch` system user,
+   - puts the code in `/opt/sitewatch` and data in `/var/lib/sitewatch`,
+   - installs Node 24 into `/opt/sitewatch-node` only if the server has no suitable Node,
+   - creates `/etc/sitewatch/env` (root only) from the template, the first time,
+   - enables two systemd timers: checks every 5 minutes, digest at 07:30 in the timezone you gave.
+
+   Re-running it updates the code and keeps your settings and data.
+
+5. **Secrets.** On the VPS:
+
+   ```bash
+   sudo nano /etc/sitewatch/env
+   ```
+
+   Fill in `NTFY_TOPIC`, `ANTHROPIC_API_KEY`, `HC_PING_URL` and optionally `HC_DAILY_PING_URL`.
+
+6. **Check it.**
+
+   ```bash
+   sudo systemctl start sitewatch-check && journalctl -u sitewatch-check -n 30 --no-pager
+   sudo systemctl start sitewatch-daily && journalctl -u sitewatch-daily -n 30 --no-pager
+   systemctl list-timers 'sitewatch*'
+   ```
+
+   The daily run sends a digest push right away. To try the down path, add a site with a wrong `expect` phrase, redeploy, and wait about 10 minutes for the push and the triage note. Remove it again and a recovery push follows.
+
+## Day to day
+
+| Task | How |
+|---|---|
+| See recent runs | `journalctl -u sitewatch-check -n 50 --no-pager` |
+| Silence a site for maintenance | `"paused": true` in `sites.json`, redeploy |
+| Turn Claude off | `NIGHTWATCH_AI=off` in `/etc/sitewatch/env` |
+| Stop everything | `sudo systemctl disable --now sitewatch-check.timer sitewatch-daily.timer` |
+
+Data on the VPS is in `/var/lib/sitewatch`:
+
+| Path | Contents |
+|---|---|
+| `state.json` | Current status and open incidents per site |
+| `history/YYYY-MM-DD.jsonl` | One line per site per run; pruned after 90 days |
+| `events.jsonl` | Every down and recovery, kept indefinitely |
+| `reports/YYYY-MM-DD.json` | The summary behind each daily digest |
+| `daily-state.json` | Which daily warnings were already sent, and when each header finding first appeared |
+
+## Cost
+
+Claude runs only on new incidents and once a day, on `claude-opus-5-5` at low effort. Expect a few cents per digest and per incident, roughly $1–3 a month in total. Set `NIGHTWATCH_MODEL` to use a different model.

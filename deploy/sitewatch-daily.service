@@ -1,0 +1,28 @@
+[Unit]
+Description=Night Watch: daily checks and digest
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+User=sitewatch
+Group=sitewatch
+WorkingDirectory=/opt/sitewatch
+EnvironmentFile=/etc/sitewatch/env
+Environment=NIGHTWATCH_CONFIG=/opt/sitewatch/sites.json
+Environment=NIGHTWATCH_DATA=/var/lib/sitewatch
+Environment=TZ=@TZ@
+ExecStart=@NODE@ /opt/sitewatch/src/run-daily.mjs
+TimeoutStartSec=10min
+StateDirectory=sitewatch
+StateDirectoryMode=0750
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes

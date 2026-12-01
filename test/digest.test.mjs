@@ -95,6 +95,13 @@ test('slow sites are flagged from 24 h median', () => {
   assert.ok(s.actionItems.some((i) => i.site === 'glabbio.com' && i.text.startsWith('slow')));
 });
 
+test('one slow check after a fresh install is not enough to call a site slow', () => {
+  const input = baseInput();
+  input.records = input.sites.map((x) => ({ t: NOW - HOUR, s: x.id, ok: true, ms: 5018 }));
+  const s = buildSummary(input);
+  assert.ok(!s.actionItems.some((i) => i.text.startsWith('slow')));
+});
+
 test('paused sites are listed but not checked', () => {
   const input = baseInput();
   input.sites[2].paused = true;

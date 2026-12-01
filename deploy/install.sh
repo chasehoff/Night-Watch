@@ -74,7 +74,7 @@ install -d -m 750 -o sitewatch -g sitewatch "$DATA"
 rm -rf "$APP/src"
 cp -r "$SRC/src" "$APP/src"
 cp "$SRC/package.json" "$SRC/package-lock.json" "$SRC/sites.json" "$APP/"
-(cd "$APP" && PATH="$NODE_DIR:$PATH" "$NODE_DIR/npm" ci --omit=dev --no-audit --no-fund --loglevel=error)
+(cd "$APP" && PATH="$NODE_DIR:$PATH" "$NODE_DIR/npm" ci --omit=dev --no-audit --no-fund --no-update-notifier --no-progress --loglevel=error)
 
 "$NODE_BIN" --input-type=module -e "
   import { normalizeConfig } from '$APP/src/context.mjs';

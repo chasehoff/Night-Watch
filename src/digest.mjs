@@ -4,6 +4,9 @@ import { siteStats, percentile } from './history.mjs';
 import { fmtDuration, fmtTime, fmtDateTime, localDay } from './util.mjs';
 
 const RANK = { critical: 0, high: 1, medium: 2, low: 3 };
+// Half an hour of successful checks before the 24 h median can call a site
+// slow. After a fresh install one cold-cache run would otherwise decide it.
+const MIN_SLOW_SAMPLES = 6;
 
 function hostsOf(site) {
   const hosts = site.pages.map((p) => new URL(p.url).hostname);
@@ -73,7 +76,7 @@ export function buildSummary({ now, sites, records, events, state, tls, domains,
       act('critical', site, `down for ${entry.down.for}: ${entry.down.cause}`);
     }
 
-    if (st.p50Ms != null && st.p50Ms > defaults.slowMs) {
+    if (st.p50Ms != null && st.checks - st.failed >= MIN_SLOW_SAMPLES && st.p50Ms > defaults.slowMs) {
       entry.slow = true;
       act('low', site, `slow: median response ${st.p50Ms} ms over 24 h (threshold ${defaults.slowMs} ms)`);
     } else {

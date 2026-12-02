@@ -8,7 +8,7 @@ import { internetReachable } from './checks/net.mjs';
 import { readState, writeState, step, markOnce, pruneNotified } from './state.mjs';
 import { buildAlerts, certAlert, describeCheck } from './alerts.mjs';
 import { notify } from './notify.mjs';
-import { appendHistory, appendEvents } from './history.mjs';
+import { appendHistory, appendEvents, startLiveRun, appendLiveRun } from './history.mjs';
 import { gatherDiagnostics } from './diagnose.mjs';
 import { pingHeartbeat } from './heartbeat.mjs';
 import { pool, localDay } from './util.mjs';
@@ -74,7 +74,14 @@ async function main(ctx) {
   const state = await readState(ctx.statePath);
   const active = ctx.sites.filter((s) => !s.paused);
 
-  const results = await pool(active, defaults.concurrency, (s) => checkSite(s, defaults));
+  // The dashboard's Live page shows each site as it finishes. Best effort: it never holds up or fails a run.
+  const live = dryRun ? null : ctx.dataDir;
+  if (live) await startLiveRun(live, active.length).catch(() => {});
+  const results = await pool(active, defaults.concurrency, async (s) => {
+    const r = await checkSite(s, defaults);
+    if (live) await appendLiveRun(live, { t: Date.now(), s: s.id, ok: r.ok, ms: r.ms, ...(r.ok ? {} : { e: r.error }) }).catch(() => {});
+    return r;
+  });
   const now = Date.now();
   printResults(results, ctx);
 

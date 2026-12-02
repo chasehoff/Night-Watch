@@ -2,3 +2,5 @@ node_modules/
 data/
 .env
 *.tar.gz
+# Dashboard mockups hold real addresses; keep them out of git
+dashboard/mockups/

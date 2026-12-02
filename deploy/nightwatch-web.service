@@ -1,0 +1,50 @@
+[Unit]
+Description=Night Watch dashboard web server
+After=network-online.target docker.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=nwdash
+Group=nwdash
+WorkingDirectory=/opt/sitewatch/dashboard
+Environment=DASH_DATA=/var/lib/nightwatch-dash
+Environment=DASH_BIND=10.0.1.1
+Environment=DASH_PORT=8787
+Environment=NODE_ENV=production
+Environment=TZ=@TZ@
+# DASH_ORIGIN, DASH_TRUST_PROXY and DASH_BIND live here and override the lines above.
+EnvironmentFile=/etc/nightwatch-dash/env
+ExecStart=@NODE@ /opt/sitewatch/dashboard/server/server.mjs
+# It listens on a Docker bridge, which can come up after this starts at boot; a restart picks it up.
+Restart=always
+RestartSec=10
+UMask=0077
+
+# Reads the collector's files, writes only its own folder, and can do nothing else.
+NoNewPrivileges=yes
+ProtectSystem=strict
+ReadWritePaths=/var/lib/nightwatch-dash/web
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectProc=invisible
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+RestrictSUIDSGID=yes
+RestrictRealtime=yes
+RestrictNamespaces=yes
+LockPersonality=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+CapabilityBoundingSet=
+AmbientCapabilities=
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallErrorNumber=EPERM
+
+[Install]
+WantedBy=multi-user.target

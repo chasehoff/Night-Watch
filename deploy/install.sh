@@ -1,10 +1,11 @@
 #!/usr/bin/env bash
 # Install or update Night Watch on a Debian/Ubuntu server with systemd.
 #
-#   sudo bash install.sh [SOURCE_DIR] [DIGEST_TIMEZONE]
+#   sudo bash install.sh [SOURCE_DIR] [DIGEST_TIMEZONE] [DASHBOARD_URL]
 #
 #   SOURCE_DIR       the unpacked project (default: the folder above this script)
 #   DIGEST_TIMEZONE  e.g. America/Chicago (default: the server's own timezone)
+#   DASHBOARD_URL    e.g. https://nightwatch.example.com (only needed the first time; see install-dashboard.sh)
 #
 # Safe to re-run: code and units are replaced, secrets and data are kept.
 set -euo pipefail
@@ -103,4 +104,9 @@ if ! grep -qE '^NTFY_TOPIC=.+' "$ETC/env"; then
   echo
   echo "Next: add your secrets with   sudo nano $ETC/env"
   echo "Then test with                sudo systemctl start sitewatch-check && journalctl -u sitewatch-check -n 30 --no-pager"
+fi
+
+if [[ -d "$SRC/dashboard" ]]; then
+  echo
+  bash "$SRC/deploy/install-dashboard.sh" "$SRC" "$TZ_NAME" "$NODE_BIN" "${3:-}"
 fi

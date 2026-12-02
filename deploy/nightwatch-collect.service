@@ -1,0 +1,33 @@
+[Unit]
+Description=Night Watch dashboard: collect host, Docker, security and site facts
+After=network-online.target docker.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+WorkingDirectory=/opt/sitewatch
+Environment=DASH_DATA=/var/lib/nightwatch-dash
+Environment=NIGHTWATCH_CONFIG=/opt/sitewatch/sites.json
+Environment=NIGHTWATCH_DATA=/var/lib/sitewatch
+Environment=TZ=@TZ@
+# Pushes use the site monitor's ntfy settings; /etc/nightwatch-dash/env can override them.
+EnvironmentFile=-/etc/sitewatch/env
+EnvironmentFile=-/etc/nightwatch-dash/env
+ExecStart=@NODE@ /opt/sitewatch/dashboard/collector/run.mjs
+TimeoutStartSec=3min
+Nice=10
+# New files are 0640 and take the nwdash group from the data folder, so only the web server can read them.
+UMask=0027
+
+# Runs as root because it reads the Docker socket, the journal, sshd -T, ss -p and ufw.
+# It still may not change the system: /usr, /boot and /etc are read-only, and so are home folders.
+NoNewPrivileges=yes
+ProtectSystem=full
+ProtectHome=read-only
+PrivateTmp=yes
+ProtectKernelTunables=yes
+ProtectControlGroups=yes
+RestrictSUIDSGID=yes
+RestrictRealtime=yes
+RestrictNamespaces=yes
+LockPersonality=yes

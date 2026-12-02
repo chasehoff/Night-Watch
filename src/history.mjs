@@ -1,4 +1,4 @@
-import { appendFile, mkdir, readFile, readdir, unlink } from 'node:fs/promises';
+import { appendFile, mkdir, readFile, readdir, rename, unlink, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { localDay } from './util.mjs';
 
@@ -10,6 +10,21 @@ export async function appendHistory(dataDir, records, t = Date.now()) {
   if (!records.length) return;
   await mkdir(histDir(dataDir), { recursive: true });
   await appendFile(join(histDir(dataDir), `${localDay(t)}.jsonl`), records.map((r) => JSON.stringify(r)).join('\n') + '\n');
+}
+
+/**
+ * Progress of the run in flight, for the dashboard's Live page: live.jsonl holds a start line, then one line per
+ * site as it finishes. Each run replaces the file, so it stays tiny.
+ */
+export async function startLiveRun(dataDir, n, t = Date.now()) {
+  await mkdir(dataDir, { recursive: true });
+  const path = join(dataDir, 'live.jsonl');
+  await writeFile(`${path}.tmp`, JSON.stringify({ t, run: t, n }) + '\n');
+  await rename(`${path}.tmp`, path);
+}
+
+export function appendLiveRun(dataDir, record) {
+  return appendFile(join(dataDir, 'live.jsonl'), JSON.stringify(record) + '\n');
 }
 
 /** Incident opens and closes, kept indefinitely (they are small). */

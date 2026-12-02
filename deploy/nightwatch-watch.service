@@ -1,0 +1,43 @@
+[Unit]
+Description=Night Watch dashboard: follow SSH logins, Docker, fail2ban and site checks as they happen
+After=docker.service
+Wants=docker.service
+
+[Service]
+Type=simple
+WorkingDirectory=/opt/sitewatch
+Environment=DASH_DATA=/var/lib/nightwatch-dash
+Environment=NIGHTWATCH_CONFIG=/opt/sitewatch/sites.json
+Environment=NIGHTWATCH_DATA=/var/lib/sitewatch
+Environment=TZ=@TZ@
+EnvironmentFile=-/etc/nightwatch-dash/env
+ExecStart=@NODE@ /opt/sitewatch/dashboard/collector/watch.mjs
+Restart=always
+RestartSec=5
+Nice=5
+MemoryMax=256M
+# New files are 0640 and take the nwdash group from the data folder, so only the web server can read them.
+UMask=0027
+
+# Runs as root because it reads the journal, the Docker socket and fail2ban, like the collector.
+# It only appends to /var/lib/nightwatch-dash/live and cannot change the system.
+NoNewPrivileges=yes
+ProtectSystem=full
+ProtectHome=read-only
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+RestrictSUIDSGID=yes
+RestrictRealtime=yes
+RestrictNamespaces=yes
+LockPersonality=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+SystemCallArchitectures=native
+
+[Install]
+WantedBy=multi-user.target

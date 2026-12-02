@@ -99,6 +99,13 @@ The dry-run script must only print derived results such as findings, names and c
 - **Client sites come first.** Don't restart Docker, Coolify, Nginx Proxy Manager or any client container. Don't change client databases, volumes or compose settings without the user's explicit OK for that specific change. Prefer gentle fixes such as `nginx -s reload` inside a container over restarts.
 - **Never print secrets.** That includes `/etc/sitewatch/env`, `/etc/nightwatch-dash/env`, container env (`docker inspect` output includes it), and `/root/glabbio-security-audit-20261110/`. To compare passwords, compare hashes inside the container.
 - **The firewall for Docker ports is `DOCKER-USER`.** It's set by `/usr/local/sbin/starledger-docker-ingress` (`starledger-docker-ingress.service`), not UFW. UFW rules don't affect published container ports. The user's home IP is allowed through, so port scans from their PC show blocked ports as open. Read rule counters instead.
+- **fail2ban guards SSH (since 2026-12-02).** It runs one sshd jail in aggressive mode: 5 failures in 10 minutes means a 1 h ban, doubling for repeat offenders up to a week. Bans live in nftables `inet f2b-table` and only block port 22 on the host, so client sites stay reachable for banned addresses.
+  - Config is `/etc/fail2ban/jail.local`, `filter.d/sshd.local` and `fail2ban.local` (`dbpurgeage = 30d`).
+  - `sshd.local` is required. Ubuntu's unit is `ssh.service`, but the stock filter watches `sshd.service`, so without it the jail sees nothing.
+  - `ignoreip` covers private/Docker ranges (Coolify SSHes in as root from `10.0.1.6`) and the home address from STARLEDGER-IN. If the home IP changes, update both, then `sudo systemctl reload fail2ban`.
+  - To unban: `sudo fail2ban-client set sshd unbanip <ip>`. To check: `sudo fail2ban-client status sshd`.
+  - `nightwatch-watch` checks for fail2ban when it starts. Restart it after installing or removing fail2ban.
+- **Never enable `nftables.service`.** `/etc/nftables.conf` starts with `flush ruleset`, which would wipe the rules of Docker, UFW, the guard tables and fail2ban.
 - **Client front ends share the `proxy` network,** where generic aliases like `api` clash across clients. Night Watch flags this (`ctrname:` findings). Before changing networking, read the memory note on the shared proxy network.
 - Coolify names containers `<service>-<resource uuid>` and labels them `coolify.projectName`. Coolify itself is compose project `source` (`coolify`, `coolify-db`, `coolify-redis`, ...).
 - BusyBox images lack GNU options (for example `grep --include`). Keep commands POSIX inside containers.

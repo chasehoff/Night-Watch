@@ -30,11 +30,12 @@ export function diffActivity(prev, cur, { now = Date.now(), noted = {}, quietMs 
       title: cs.length > 1 || replaced ? `Deployed ${project}` : `${cs[0].label} started`,
       detail: `${replaced ? `${plural(replaced, 'container')} replaced` : `${plural(cs.length, 'container')} started`} · Dedi`,
       area: 'Dedi',
+      ctrs: cs.map((c) => c.name).slice(0, 20),
     });
   }
   const goneProjects = new Set(added.map((c) => c.project ?? c.label));
   const stopped = removed.filter((r) => !goneProjects.has(r.project ?? r.label));
-  if (stopped.length) out.push({ t: now, kind: 'plain', title: stopped.length === 1 ? `${stopped[0].label} removed` : `${plural(stopped.length, 'container')} removed`, detail: `${stopped.slice(0, 3).map((c) => c.name).join(', ')} · Dedi`, area: 'Dedi' });
+  if (stopped.length) out.push({ t: now, kind: 'plain', title: stopped.length === 1 ? `${stopped[0].label} removed` : `${plural(stopped.length, 'container')} removed`, detail: `${stopped.slice(0, 3).map((c) => c.name).join(', ')} · Dedi`, area: 'Dedi', ctrs: stopped.map((c) => c.name).slice(0, 20) });
 
   for (const [name, c] of cc) {
     const p = pc.get(name);
@@ -43,11 +44,11 @@ export function diffActivity(prev, cur, { now = Date.now(), noted = {}, quietMs 
       if (noted[name]) continue;
       noted[name] = now;
       const looping = c.state === 'x';
-      out.push({ t: now, kind: 'crit', title: looping ? `${c.label} keeps restarting` : `${c.label} restarted`, detail: `${looping ? `${plural(c.restartCount - p.restartCount || 1, 'restart')} this minute${c.exitCode != null ? ` · exit code ${c.exitCode}` : ''}` : c.exitCode ? `Exit code ${c.exitCode}` : c.state === 's' ? 'Health check starting' : 'Running again'} · Dedi`, area: 'Dedi' });
+      out.push({ t: now, kind: 'crit', title: looping ? `${c.label} keeps restarting` : `${c.label} restarted`, detail: `${looping ? `${plural(c.restartCount - p.restartCount || 1, 'restart')} this minute${c.exitCode != null ? ` · exit code ${c.exitCode}` : ''}` : c.exitCode ? `Exit code ${c.exitCode}` : c.state === 's' ? 'Health check starting' : 'Running again'} · Dedi`, area: 'Dedi', ctrs: [name] });
     } else if (c.state === 'u' && p.state !== 'u') {
-      out.push({ t: now, kind: 'warn', title: `${c.label} became unhealthy`, detail: `${(c.healthOutput ?? 'Health check failing').split('\n')[0].slice(0, 100)} · Dedi`, area: 'Dedi' });
+      out.push({ t: now, kind: 'warn', title: `${c.label} became unhealthy`, detail: `${(c.healthOutput ?? 'Health check failing').split('\n')[0].slice(0, 100)} · Dedi`, area: 'Dedi', ctrs: [name] });
     } else if (c.state === 'h' && (p.state === 'u' || p.state === 'x')) {
-      out.push({ t: now, kind: 'good', title: `${c.label} is healthy again`, detail: 'Dedi', area: 'Dedi' });
+      out.push({ t: now, kind: 'good', title: `${c.label} is healthy again`, detail: 'Dedi', area: 'Dedi', ctrs: [name] });
     }
   }
 

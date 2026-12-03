@@ -390,7 +390,9 @@ test('/api/live streams hello, ticks and new events as they are written', async 
       wrote = true;
       appendLive(P.liveWatch, { t: Date.now(), k: 'ssh', kind: 'fail', user: 'oracle', ip: '192.0.2.77' });
     }
-    return msgs.some((m) => m.event === 'ev' && m.data.text === 'Failed SSH login for oracle') && msgs.some((m) => m.event === 'tick');
+    // a tick sent before the SSH line was read can't count it yet, so wait for one after the event
+    const ev = msgs.findIndex((m) => m.event === 'ev' && m.data.text === 'Failed SSH login for oracle');
+    return ev >= 0 && msgs.some((m, i) => i > ev && m.event === 'tick');
   });
   assert.equal(r.status, 200);
   assert.match(r.headers['content-type'], /^text\/event-stream/);
@@ -398,7 +400,7 @@ test('/api/live streams hello, ticks and new events as they are written', async 
   assert.equal(r.headers['content-encoding'], undefined, 'never compressed, so nothing buffers it');
   const hello = r.msgs.find((m) => m.event === 'hello').data;
   for (const k of ['samples', 'pings', 'events', 'jobs', 'sched', 'ssh', 'runs']) assert.ok(k in hello, `hello has ${k}`);
-  const tick = r.msgs.find((m) => m.event === 'tick').data;
+  const tick = r.msgs.findLast((m) => m.event === 'tick').data;
   assert.equal(tick.sched.length, 6);
   assert.ok(tick.ssh.ten >= 1);
 });

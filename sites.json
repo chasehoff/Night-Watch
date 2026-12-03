@@ -10,6 +10,7 @@
   "clients": [
     {
       "name": "Glabbio",
+      "projects": ["glabbio", "helix"],
       "sites": [
         {
           "id": "glabbio",
@@ -41,6 +42,7 @@
     },
     {
       "name": "Allfavor Technology",
+      "projects": ["allfavor", "allfavor-quoting-synthetic"],
       "sites": [
         {
           "id": "allfavor",
@@ -55,6 +57,7 @@
     },
     {
       "name": "Foam Solutions",
+      "projects": ["foam-solutions-llc"],
       "sites": [
         {
           "id": "foam-solutions",
@@ -66,6 +69,7 @@
     },
     {
       "name": "DK Landscape Management",
+      "projects": ["dk-landscape"],
       "sites": [
         {
           "id": "dk-landscape",
@@ -77,6 +81,7 @@
     },
     {
       "name": "StarLedger",
+      "projects": ["star-ledger"],
       "sites": [
         {
           "id": "starledger",
@@ -88,6 +93,17 @@
           ]
         }
       ]
-    }
+    },
+    { "name": "Noderith", "projects": ["noderith"] },
+    { "name": "Sunset Landscaping", "projects": ["sunset-landscaping"] },
+    { "name": "Blackbench", "projects": ["blackbenchio"] },
+    { "name": "Cortex", "projects": ["cortex"] },
+    { "name": "DigitalByte", "projects": ["digitalbyteio"] },
+    { "name": "Tide Digital Solutions", "projects": ["tide-digital-solutions"] },
+    { "name": "Twilight Forge", "kind": "game", "projects": ["twilight-forge"] },
+    { "name": "Satisfactory", "kind": "game", "projects": ["satisfactory-server"] },
+    { "name": "ATM10 Aeronautics", "kind": "game", "projects": ["atm10-aeronautics"] },
+    { "name": "Windrose", "kind": "game", "projects": ["windrose"] },
+    { "name": "Night Watch", "kind": "infra", "domains": ["nightwatch.glabbio.com"] }
   ]
 }

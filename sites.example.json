@@ -10,6 +10,8 @@
   "clients": [
     {
       "name": "Example Client",
+      "kind": "client",
+      "projects": ["example-client"],
       "sites": [
         {
           "id": "example-client-site",
@@ -29,6 +31,8 @@
           "pages": ["https://shop.example.com/"]
         }
       ]
-    }
+    },
+    { "name": "Game server", "kind": "game", "projects": ["minecraft"] },
+    { "name": "Status page", "kind": "infra", "domains": ["status.example.com"] }
   ]
 }

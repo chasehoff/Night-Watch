@@ -191,7 +191,23 @@ export async function collectDocker(prev = {}, { logTail = 30 } = {}) {
   });
 
   const carry = Object.fromEntries(list.map((c, i) => [c.Id, { restartCount: inspected[i]?.RestartCount ?? 0 }]));
-  return { containers, carry, hidden: all.length - list.length, t: now };
+  return { containers, carry, hidden: all.length - list.length, t: now, npmData: npmDataDir(list, inspected) };
+}
+
+/**
+ * The host folder Nginx Proxy Manager keeps its config in (mounted at /data), for reading its routes.
+ * Matched by image, container name or compose project: a locally rebuilt image no longer says what it is.
+ */
+export function npmDataDir(list, inspected) {
+  const NPM = /nginx-proxy-manager/i;
+  for (let i = 0; i < list.length; i++) {
+    const c = list[i];
+    const npm = NPM.test(c.Image ?? '') || (c.Names ?? []).some((n) => NPM.test(n)) || NPM.test(c.Labels?.['com.docker.compose.project'] ?? '');
+    if (!npm || c.State !== 'running') continue;
+    const m = (inspected[i]?.Mounts ?? []).find((x) => x.Destination === '/data' && x.Source);
+    if (m) return m.Source;
+  }
+  return null;
 }
 
 export async function dockerVersion() {

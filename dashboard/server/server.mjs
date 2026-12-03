@@ -344,6 +344,17 @@ export async function createApp({ env = process.env, now = () => Date.now(), log
       if (!mac) throw new HttpError(400, 'Bad router address.');
       await files.decisions.update((d) => Object.assign(d, { gatewayMac: mac }));
       note = { kind: 'good', title: 'Accepted the new router', detail: `${mac.toUpperCase()} · Home`, area: 'Home' };
+    } else if (op === 'assign-project') {
+      // Clients page: which client a Coolify project belongs to. An empty client goes back to the automatic grouping.
+      const project = str(body.project, 120);
+      if (!(snap?.docker?.containers ?? []).some((c) => (c.project || c.name) === project)) throw new HttpError(404, 'That project is not on the dedi.');
+      const client = str(body.client, 60).replace(/\s+/g, ' ');
+      await files.decisions.update((d) => {
+        d.clientAssign ??= {};
+        if (client) d.clientAssign[project] = { client, t };
+        else delete d.clientAssign[project];
+      });
+      note = client ? { kind: 'good', title: `Put ${project} under ${client}`, detail: 'Clients page', project, client } : { kind: 'plain', title: `${project} is grouped automatically again`, detail: 'Clients page', project };
     } else {
       throw new HttpError(400, 'Unknown action.');
     }

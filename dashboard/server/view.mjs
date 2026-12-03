@@ -3,6 +3,7 @@
 import { computeFindings, ringCounts, acceptedItems, deviceKnown, ALERT_CATEGORIES, DEFAULT_SETTINGS, keyId } from '../lib/findings.mjs';
 import { RANGES, pickRange, emptySeries } from '../lib/series.mjs';
 import { ONLINE_MS } from './probe.mjs';
+import { buildClients } from '../lib/clients.mjs';
 
 const HOUR = 3600_000;
 const STATE_ORDER = { x: 0, u: 1, s: 2, e: 3, r: 4, h: 5 };
@@ -135,6 +136,9 @@ export function buildView({
   };
   if (sites.fastest === Infinity) sites.fastest = null;
 
+  // ---------- clients ----------
+  const clients = buildClients({ snap, findings, activity, decisions, now });
+
   // ---------- status orbs ----------
   const orbs = {
     home: !probe
@@ -179,6 +183,7 @@ export function buildView({
     dedi,
     security,
     sites,
+    clients,
     activity,
     accepted,
     alerts: {

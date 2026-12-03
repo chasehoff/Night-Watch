@@ -248,6 +248,58 @@ function nameDevice(v, ctx, mac) {
   });
 }
 
+/** Clients page: put a Coolify project under a client, or hand it back to the automatic grouping. */
+function assignProject(v, ctx, project) {
+  const cl = v.clients;
+  if (!cl) return undefined;
+  const owner = cl.list.find((c) => c.projects.some((p) => p.name === project));
+  const how = owner?.projects.find((p) => p.name === project)?.how ?? null;
+  const ua = cl.unassigned.find((u) => u.project === project);
+  if (!owner && !ua) return toast('That project is no longer on the dedi.', 'bad');
+  const services = owner ? owner.services.filter((s) => s.project === project || (!s.project && s.name === project)) : [];
+  const domains = ua ? ua.domains : owner.domains.filter((d) => d.to.length && services.some((s) => d.to.includes(s.svc))).map((d) => d.name);
+  const value = how === 'you' ? owner.name : ua?.guess ?? owner?.name ?? '';
+  openModal({
+    title: owner ? `Move ${project}` : 'Which client is this for?',
+    icon: 'tag',
+    body: h`<form class="form" id="asgForm">
+        <p>${owner ? h`Right now it sits under <b>${owner.name}</b>${how === 'you' ? ' because you put it there' : how === 'config' ? ', as listed in sites.json' : ', grouped automatically'}.` : h`Coolify named this project <span class="mono">${project}</span>${ua.guess ? h`. It looks like <b>${ua.guess}</b>` : ''}.`} Type an existing client to add it there, or a new name to make a client.</p>
+        <label class="field">Client<input class="input" name="client" list="asgNames" maxlength="60" value="${value}" placeholder="Client name" required autocomplete="off"></label>
+        <datalist id="asgNames">${cl.names.map((n) => h`<option value="${n}"></option>`)}</datalist>
+        <div class="err" id="asgErr" role="alert"></div>
+      </form>
+      <dl class="kv">
+        <dt>Project</dt><dd class="mono">${project}</dd>
+        ${domains.length ? h`<dt>Domains</dt><dd>${domains.slice(0, 4).join(', ')}</dd>` : ''}
+        ${services.length ? h`<dt>Services</dt><dd>${services.map((s) => s.svc).slice(0, 6).join(', ')}</dd>` : ua ? h`<dt>Services</dt><dd>${plural(ua.services, 'container')}</dd>` : ''}
+      </dl>`,
+    foot: h`${how === 'you' ? btn('Back to automatic', { id: 'asgAuto', attrs: h` style="margin-right:auto"` }) : ''}${cancel()}${btn('Save', { cls: 'primary', id: 'asgSave' })}`,
+    onMount(el) {
+      const form = $('#asgForm', el);
+      const save = $('#asgSave', el);
+      const doSave = () => {
+        const client = form.elements.client.value.trim().replace(/\s+/g, ' ');
+        if (!client) {
+          $('#asgErr', el).textContent = 'Type a client name.';
+          form.elements.client.focus();
+          return;
+        }
+        busy(save, () => ctx.decide({ do: 'assign-project', project, client }));
+      };
+      form.addEventListener('submit', (e) => {
+        e.preventDefault();
+        doSave();
+      });
+      save.addEventListener('click', doSave);
+      const auto = $('#asgAuto', el);
+      auto?.addEventListener('click', () => busy(auto, () => ctx.decide({ do: 'assign-project', project, client: '' })));
+      form.elements.client.focus();
+      form.elements.client.select();
+    },
+  });
+  return undefined;
+}
+
 function events(v) {
   openModal({ title: 'All events', icon: 'history', wide: true, body: feed(v.activity, v.now), foot: cancel('Close') });
 }
@@ -373,6 +425,8 @@ export function showModal(name, v, ctx) {
       return logs(v, arg);
     case 'name-device':
       return nameDevice(v, ctx, arg);
+    case 'assign':
+      return assignProject(v, ctx, arg);
     case 'events':
       return events(v);
     case 'probe-token':
@@ -395,6 +449,7 @@ function paletteItems(v, ctx) {
   const add = (group, icon, label, sub, run, extra = '') => items.push({ group, icon, label, sub, run, hay: `${label} ${sub} ${group} ${extra}`.toLowerCase() });
   add('Pages', 'layout-dashboard', 'Overview', '', go('#overview'));
   add('Pages', 'activity', 'Live', 'what is happening right now', go('#live'), 'stream events realtime');
+  if (v.clients) add('Pages', 'users', 'Clients', `${v.clients.kpis.clients} clients · ${v.clients.kpis.domains} domains`, go('#clients'), 'projects coolify domains renewals');
   add('Pages', 'house-wifi', 'Home network', 'map', go('#overview/home'));
   add('Pages', 'server', 'Dedi', 'resources, network, containers', go('#overview/dedi'));
   add('Pages', 'globe', 'Client sites', '', go('#overview/sites'));
@@ -402,6 +457,8 @@ function paletteItems(v, ctx) {
   add('Pages', 'router', 'Home devices', `${v.home.devices.length} known`, go('#security/devices'));
   add('Pages', 'bell-ring', 'Alerts', 'push, quiet hours', go('#alerts'), 'notifications ntfy');
   add('Pages', 'settings-2', 'Settings', 'password, passkeys, probe', go('#settings'));
+  for (const c of v.clients?.list ?? [])
+    add('Clients', c.icon ?? 'users', c.name, [c.reasons[0]?.text, c.domains[0]?.name].filter(Boolean).join(' · ') || plural(c.services.length, 'service'), go(`#clients/${c.slug}`), `${c.domains.map((d) => d.name).join(' ')} ${c.projects.map((p) => p.name).join(' ')}`);
   for (const f of v.findings) add('Findings', f.icon, f.title, `${f.badge} · ${f.scope}`, () => ctx.go('#security', f.key), f.detail);
   for (const d of v.home.devices) add('Devices', d.icon, d.name ?? d.hostname ?? 'Unknown device', `${d.ip ?? ''} · ${d.online ? 'online' : 'offline'}`, () => showModal(`name-device:${d.mac}`, v, ctx), `${d.mac} ${d.hostname ?? ''} ${d.ports.join(' ')}`);
   for (const c of v.dedi.containers) add('Containers', 'box', c.name, `${CTR_STATE[c.state]?.label ?? c.state}${c.project ? ` · ${c.project}` : ''}`, () => showModal(`logs:${c.id}`, v, ctx), `${c.image} ${(c.ports ?? []).map((p) => p.port).join(' ')}`);
@@ -414,14 +471,14 @@ function paletteItems(v, ctx) {
   add('Actions', 'log-out', 'Sign out', '', () => ctx.act('logout'), 'logout');
   return items;
 }
-const GROUP_ORDER = ['Pages', 'Findings', 'Devices', 'Containers', 'Ports', 'Sites', 'Actions'];
+const GROUP_ORDER = ['Pages', 'Clients', 'Findings', 'Devices', 'Containers', 'Ports', 'Sites', 'Actions'];
 
 export function openPalette(v, ctx) {
   if (!v) return;
   const all = paletteItems(v, ctx);
   const back = mount(
     h`<div class="palette" role="dialog" aria-modal="true">
-      <div class="q">${ic('search')}<input id="palQ" placeholder="Search devices, ports, containers, findings…" autocomplete="off" spellcheck="false" role="combobox" aria-expanded="true" aria-controls="palRes" aria-autocomplete="list"><kbd>Esc</kbd></div>
+      <div class="q">${ic('search')}<input id="palQ" placeholder="Search clients, devices, ports, containers, findings…" autocomplete="off" spellcheck="false" role="combobox" aria-expanded="true" aria-controls="palRes" aria-autocomplete="list"><kbd>Esc</kbd></div>
       <div class="res" id="palRes" role="listbox"></div>
     </div>`,
     { label: 'Search' },

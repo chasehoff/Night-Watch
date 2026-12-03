@@ -250,6 +250,22 @@ test('probe: reports fill devices and baselines; the dedi scan plan follows the 
   assert.equal((await post('/api/test-push', {}, { cookie: S.main })).status, 200);
 });
 
+test('decide: assign a project to a client on the Clients page, and back to automatic', async () => {
+  const before = await call('GET', '/api/state', { cookie: S.main });
+  assert.deepEqual(before.json.clients.list.map((c) => [c.name, c.kind]), [['Coolify', 'infra']]);
+
+  const ok = await post('/api/decide', { do: 'assign-project', project: 'coolify', client: '  Acme   Corp ' }, { cookie: S.main });
+  assert.equal(ok.status, 200, ok.text);
+  assert.equal(read('web', 'decisions.json').clientAssign.coolify.client, 'Acme Corp');
+  assert.equal(readLines('web', 'activity.jsonl').at(-1).title, 'Put coolify under Acme Corp');
+  const after = await call('GET', '/api/state', { cookie: S.main });
+  assert.deepEqual(after.json.clients.list.map((c) => [c.name, c.projects[0].how]), [['Acme Corp', 'you']]);
+
+  assert.equal((await post('/api/decide', { do: 'assign-project', project: 'nope', client: 'X' }, { cookie: S.main })).status, 404);
+  await post('/api/decide', { do: 'assign-project', project: 'coolify', client: '' }, { cookie: S.main });
+  assert.deepEqual(read('web', 'decisions.json').clientAssign, {});
+});
+
 test('probe: naming and confirming devices', async () => {
   const named = await post('/api/decide', { do: 'name-device', mac: PHONE.toUpperCase(), name: 'Phone', icon: 'smartphone' }, { cookie: S.main });
   assert.equal(named.status, 200, named.text);

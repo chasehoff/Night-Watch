@@ -28,6 +28,7 @@ import {
   readSshJournal,
 } from './security.mjs';
 import { collectSites } from './sites.mjs';
+import { collectRoutes } from './routes.mjs';
 import { scanHome, HOME_PORTS } from './exposure.mjs';
 
 const args = new Set(process.argv.slice(2));
@@ -165,6 +166,9 @@ export async function collect(now = Date.now()) {
   const tSites = Date.now();
   const sites = await safe('sites', () => collectSites({ configPath: P.sitesConfig, dataDir: P.sitesData, hostIp, now, cache: st.sites }), st.sites);
   stepDone('sites', tSites)();
+  // Which domain NPM sends to which container (Clients page). Read from NPM's data folder on the host.
+  const routes = docker?.npmData ? await safe('routes', () => collectRoutes(docker.npmData)) : null;
+  if (routes?.errors?.length) errors.push(...routes.errors.slice(0, 5).map((e) => `routes: ${e}`));
 
   let homeScan = st.homeScan;
   if (scanDue) {
@@ -208,7 +212,8 @@ export async function collect(now = Date.now()) {
     security,
     baseline: st.baseline,
     homeScan,
-    sites: sites ? { slowMs: sites.slowMs, count: sites.count, ranges: sites.ranges, error: sites.error ?? null } : null,
+    sites: sites ? { slowMs: sites.slowMs, count: sites.count, ranges: sites.ranges, error: sites.error ?? null, clients: sites.clients ?? null, expiry: sites.expiry ?? null } : null,
+    routes: routes?.routes ?? null,
     // whether pushes can go out; the topic itself stays out of the snapshot
     push: { configured: Boolean(process.env.NTFY_TOPIC), server: (process.env.NTFY_SERVER || 'https://ntfy.sh').replace(/^https?:\/\//, '').replace(/\/+$/, '') },
     errors,

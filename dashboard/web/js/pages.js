@@ -147,7 +147,7 @@ function sitesCard(v) {
   if (s.slow) notes.push(`${plural(s.slow, 'site')} took over ${fmtMs(s.slowMs)} on the newest check.`);
   if (s.down) notes.push(`${plural(s.down, 'site')} down right now.`);
   return h`<div class="card s7 sect" id="sites">
-    <div class="ch"><div class="ct">${ic('globe')}Client sites</div><span class="muted" style="font-size:12px">every 5 min · ${RANGE_LABEL[v.range]}</span></div>
+    <div class="ch"><div class="ct">${ic('globe')}Client sites</div><a class="link" href="#clients">every 5 min · ${RANGE_LABEL[v.range]} · by client${ic('arrow-up-right')}</a></div>
     ${s.error ? h`<div class="banner">${ic('triangle-alert')}Can't read the site list.<span>${s.error}</span></div>` : ''}
     ${rows.length
       ? h`<div>${rows.map((r) => {

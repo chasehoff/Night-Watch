@@ -5,12 +5,14 @@ import { pages, probeBox, findDomId } from './pages.js';
 import { showModal, openPalette, closeModal, modalOpen } from './modals.js';
 import { live, livePage, eventToast } from './live.js';
 import { wallPage, device, watchIdle } from './wall.js';
+import { clientsPage, redrawList } from './clients.js';
 
 window.NW_STARTED = true; // compat.js shows a "browser too old" note if this never runs
 
-const PAGES = ['overview', 'live', 'security', 'alerts', 'settings', 'wall'];
+const PAGES = ['overview', 'live', 'clients', 'security', 'alerts', 'settings', 'wall'];
 pages.live = livePage;
 pages.wall = wallPage;
+pages.clients = clientsPage;
 const JUMPS = { overview: ['home', 'dedi', 'sites'], security: ['devices'] };
 const RANGES = ['1h', '24h', '7d', '30d'];
 const POLL_MS = 30000;
@@ -22,15 +24,25 @@ const storedRange = (() => {
     return null;
   }
 })();
-const S = { view: null, range: RANGES.includes(storedRange) ? storedRange : '24h', page: 'overview', jump: null, findTab: 'open', checksOpen: false, signedIn: false, user: null };
+const S = { view: null, range: RANGES.includes(storedRange) ? storedRange : '24h', page: 'overview', jump: null, cfilter: 'all', cq: '', findTab: 'open', checksOpen: false, signedIn: false, user: null };
 
 // ---------------- routing ----------------
 function parseHash() {
   const [p, j] = location.hash.replace(/^#\/?/, '').split('/');
   const page = PAGES.includes(p) ? p : 'overview';
+  // #clients/<slug> picks a client
+  if (page === 'clients') return { page, jump: /^[a-z0-9-]{1,80}$/.test(j ?? '') ? j : null };
   return { page, jump: JUMPS[page]?.includes(j) ? j : null };
 }
 function scrollToJump(smooth = true) {
+  if (S.page === 'clients') {
+    // Picking a client: bring its detail into view when the list sits above it (narrow screens) or it starts above the fold
+    const d = document.getElementById('cdetail');
+    const top = d ? d.getBoundingClientRect().top : 0;
+    if (S.jump && d && (top < 0 || (window.innerWidth <= 1180 && top > window.innerHeight * 0.6))) return d.scrollIntoView({ behavior: smooth ? 'smooth' : 'auto', block: 'start' });
+    if (!S.jump) window.scrollTo({ top: 0, behavior: 'auto' });
+    return undefined;
+  }
   if (S.jump) {
     const el = document.getElementById(S.jump);
     if (el) return el.scrollIntoView({ behavior: smooth ? 'smooth' : 'auto', block: 'start' });
@@ -43,14 +55,15 @@ function setMode() {
 }
 function route() {
   const { page, jump } = parseHash();
-  const changed = page !== S.page;
+  const pageChanged = page !== S.page;
+  const changed = pageChanged || (page === 'clients' && jump !== S.jump);
   S.page = page;
   S.jump = jump;
   setMode();
   if (!S.view) return;
   if (changed) render();
   else updateChrome();
-  scrollToJump(!changed);
+  scrollToJump(!pageChanged);
 }
 function go(hash, flashKey) {
   if (flashKey) S.findTab = 'open';
@@ -94,7 +107,10 @@ function render() {
   hideTip();
   resetTips();
   const page = pages[S.page];
+  const listTop = $('#clist')?.scrollTop ?? 0; // the clients list scrolls on its own; keep its place across refreshes
   setHtml($('#view'), page.html(v, S));
+  const list = $('#clist');
+  if (list && listTop) list.scrollTop = listTop;
   page.draw?.(v, S);
   setMode();
   updateChrome();
@@ -279,6 +295,7 @@ const DONE = {
   'forget-device': 'Device forgotten',
   'accept-dns': 'New DNS servers accepted',
   'accept-gateway': 'New router accepted',
+  'assign-project': 'Saved. The client list is up to date.',
 };
 async function decide(body) {
   try {
@@ -339,6 +356,15 @@ async function act(name, el) {
       return load();
     case 'copy':
       return copyText(el?.dataset.copy ?? '');
+    case 'scroll':
+      return document.getElementById(el?.dataset.target ?? '')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    case 'cfilter':
+      S.cfilter = el.dataset.f;
+      for (const b of $$('[data-act=cfilter]')) {
+        b.classList.toggle('on', b === el);
+        b.setAttribute('aria-pressed', String(b === el));
+      }
+      return redrawList(S.view, S);
     default:
       return undefined;
   }
@@ -452,6 +478,13 @@ document.addEventListener('change', async (e) => {
     toast(x.message, 'bad');
   }
   if (S.page === 'alerts') render();
+});
+
+// Clients page: the search box filters the list as you type.
+document.addEventListener('input', (e) => {
+  if (e.target.id !== 'cq') return;
+  S.cq = e.target.value;
+  redrawList(S.view, S);
 });
 
 // This device's own settings (the wall view), kept in the browser.

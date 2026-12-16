@@ -61,6 +61,14 @@ Sites live in `sites.json`, grouped by client. `sites.example.json` shows every 
 | `domain` | Domain for the expiry check. Guessed from the first page; set `false` to skip it. |
 | `paused` | `true` stops checks and alerts for planned maintenance. Works on a whole client too. |
 
+A client can also carry fields that only the dashboard's Clients page reads. A client with no `sites` is fine; it just isn't checked.
+
+| Client field | Meaning |
+|---|---|
+| `kind` | `client` (default), `game` or `infra`. Sets which group the Clients page lists it under. |
+| `projects` | Coolify project names (Docker compose project) that belong to this client. Projects left out are matched by their domains and names, or you can assign them on the page. |
+| `domains` | Extra public domains for the client, such as one Nginx Proxy Manager sends to the host itself. |
+
 `defaults` at the top of the file sets timeouts and thresholds: `timeoutMs` 10000, `failThreshold` 2, `slowMs` 3000, `certWarnDays` 14, `certDigestDays` 30, `domainWarnDays` 30.
 
 After editing, test it locally, then redeploy:

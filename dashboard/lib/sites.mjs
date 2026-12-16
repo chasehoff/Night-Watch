@@ -91,5 +91,6 @@ export function siteActivity(events, sitesById) {
       title: `${sitesById.get(e.siteId)?.name ?? e.site ?? 'A site'} ${e.type === 'down' ? 'went down' : 'recovered'}`,
       detail: e.error ? String(e.error).slice(0, 120) : 'Site checks',
       area: 'Sites',
+      siteId: e.siteId ?? null,
     }));
 }
